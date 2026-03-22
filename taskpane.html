@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AGLC4 Citation Generator</title>
+
+<!-- Office JavaScript API -->
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js" type="text/javascript"></script>
+
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --ink: #1a1a1a; --paper: #f5f0e8; --cream: #ede8db;
+  --gold: #b8860b; --red: #8b1a1a; --border: #c8bfaa; --green: #1e6b1e;
+}
+
+/* Word add-in sidepanels are narrow (~320px) — compact design */
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-weight: 300;
+  font-size: 13px;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Header */
+.header {
+  background: var(--ink);
+  color: var(--paper);
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.header-title { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; }
+.header-badge { background: var(--gold); color: var(--ink); font-size: 9px; padding: 2px 5px; letter-spacing: 0.08em; }
+
+/* AI Bar */
+.ai-bar {
+  background: #2a2a2a;
+  padding: 8px 10px;
+  flex-shrink: 0;
+}
+.ai-bar label { font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 0.1em; color: #aaa; display: block; margin-bottom: 4px; }
+.ai-row { display: flex; gap: 4px; }
+.ai-input { flex: 1; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); padding: 5px 7px; font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; color: white; outline: none; min-width: 0; }
+.ai-input:focus { border-color: var(--gold); }
+.ai-input::placeholder { color: #555; }
+.btn-ai { background: var(--gold); color: var(--ink); border: none; padding: 5px 8px; font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 0.06em; cursor: pointer; white-space: nowrap; }
+.btn-ai:disabled { opacity: 0.5; cursor: not-allowed; }
+.ai-status { font-size: 10px; color: #888; margin-top: 4px; font-style: italic; min-height: 14px; }
+
+/* Tabs */
+.tabs { display: flex; border-bottom: 2px solid var(--ink); flex-shrink: 0; overflow-x: auto; }
+.tab { background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -2px; padding: 6px 8px; font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; color: #888; white-space: nowrap; }
+.tab.active { color: var(--ink); border-bottom-color: var(--gold); background: var(--cream); }
+
+/* Scrollable form area */
+.form-area {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px;
+}
+
+/* Form */
+.form-group { margin-bottom: 8px; }
+label.field-label { font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: #666; display: block; margin-bottom: 3px; }
+label.field-label .req { color: var(--red); }
+input, select { width: 100%; background: white; border: 1px solid var(--border); padding: 5px 7px; font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; color: var(--ink); outline: none; }
+input:focus, select:focus { border-color: var(--gold); }
+.help { font-size: 10px; color: #999; font-style: italic; margin-top: 2px; }
+.divider { font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: #bbb; border-top: 1px solid var(--border); padding-top: 6px; margin: 8px 0 6px; }
+
+/* Buttons */
+.btn-row { display: flex; gap: 6px; margin-top: 6px; }
+.btn { border: none; padding: 7px 12px; font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; flex: 1; }
+.btn-primary { background: var(--ink); color: var(--paper); }
+.btn-primary:hover { background: #333; }
+.btn-insert { background: var(--green); color: white; }
+.btn-insert:hover { background: #155715; }
+.btn-insert:disabled { background: #999; cursor: not-allowed; }
+.btn-outline { background: none; color: var(--ink); border: 1px solid var(--border); }
+.btn-outline:hover { border-color: var(--gold); color: var(--gold); }
+
+/* Output preview */
+.preview-box {
+  background: white;
+  border-left: 3px solid var(--gold);
+  padding: 8px 10px;
+  margin: 8px 0;
+  font-size: 12px;
+  line-height: 1.65;
+  display: none;
+}
+.preview-box.visible { display: block; }
+.preview-label { font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); margin-bottom: 4px; }
+.preview-text em { font-style: italic; }
+
+/* Subseq / ibid info */
+.info-box { background: #fffdf0; border: 1px solid #e8d880; padding: 7px 9px; margin: 6px 0; font-size: 11px; line-height: 1.55; display: none; }
+.info-box.visible { display: block; }
+.info-label { font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: #8a7000; margin-bottom: 3px; }
+
+/* Error */
+.error-box { background: #fff5f5; border-left: 3px solid var(--red); padding: 7px 9px; margin: 6px 0; color: var(--red); font-size: 11px; display: none; }
+.error-box.visible { display: block; }
+
+/* Status toast */
+.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: white; padding: 7px 16px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 999; white-space: nowrap; }
+.toast.show { opacity: 1; }
+
+/* Library section */
+.lib-section { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 4px; }
+.lib-title { font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: #888; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+.lib-title button { background: none; border: none; font-size: 9px; color: #aaa; cursor: pointer; font-family: 'IBM Plex Mono', monospace; }
+.lib-title button:hover { color: var(--red); }
+.lib-item { background: white; border: 1px solid var(--border); padding: 6px 8px; margin-bottom: 5px; font-size: 11px; line-height: 1.5; }
+.lib-num { font-family: 'IBM Plex Mono', monospace; font-size: 9px; color: var(--gold); margin-bottom: 3px; }
+.lib-text { word-break: break-word; }
+.lib-actions { display: flex; gap: 4px; margin-top: 5px; flex-wrap: wrap; }
+.lib-actions button { background: none; border: 1px solid var(--border); padding: 2px 6px; font-family: 'IBM Plex Mono', monospace; font-size: 8px; cursor: pointer; color: #888; }
+.lib-actions button:hover { border-color: var(--gold); color: var(--gold); }
+.lib-actions .del:hover { border-color: var(--red); color: var(--red); }
+.lib-empty { font-size: 11px; color: #bbb; font-style: italic; text-align: center; padding: 12px 0; }
+.ibid-pill { background: var(--gold); color: white; font-size: 8px; padding: 1px 4px; margin-left: 4px; font-family: 'IBM Plex Mono', monospace; }
+
+/* Export row */
+.export-row { display: flex; gap: 4px; margin-top: 8px; }
+.export-row button { flex: 1; background: none; border: 1px solid var(--border); padding: 5px 4px; font-family: 'IBM Plex Mono', monospace; font-size: 8px; letter-spacing: 0.05em; cursor: pointer; color: #666; }
+.export-row button:hover { border-color: var(--gold); color: var(--gold); }
+.export-row .exp-word { background: var(--ink); color: white; border: none; }
+.export-row .exp-word:hover { background: #333; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <span class="header-title">AGLC4 CITATIONS</span>
+  <span class="header-badge">4th Ed</span>
+</div>
+
+<!-- AI Bar -->
+<div class="ai-bar">
+  <label>AI AUTO-FILL <span style="color:var(--gold)">▸ CLAUDE</span></label>
+  <div class="ai-row">
+    <input class="ai-input" id="ai-prompt" type="text" placeholder='e.g. "Mabo v Qld 1992 175 CLR 1"' onkeydown="if(event.key==='Enter') aiAutofill()">
+    <button class="btn-ai" id="ai-btn" onclick="aiAutofill()">Fill</button>
+  </div>
+  <div class="ai-status" id="ai-status"></div>
+</div>
+
+<!-- Tabs -->
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('case',this)">Cases</button>
+  <button class="tab" onclick="switchTab('leg',this)">Leg.</button>
+  <button class="tab" onclick="switchTab('jnl',this)">Journal</button>
+  <button class="tab" onclick="switchTab('book',this)">Books</button>
+  <button class="tab" onclick="switchTab('ch',this)">Chapter</button>
+  <button class="tab" onclick="switchTab('lib',this)">Library</button>
+</div>
+
+<!-- Scrollable area -->
+<div class="form-area" id="form-area">
+
+  <!-- CASES -->
+  <div id="tab-case">
+    <div class="form-group">
+      <label class="field-label">Case Type <span class="req">*</span></label>
+      <select id="case-type" onchange="toggleCaseFields()">
+        <option value="reported">Reported Decision</option>
+        <option value="unreported-mnc">Unreported — MNC</option>
+        <option value="unreported-no-mnc">Unreported — No MNC</option>
+      </select>
+    </div>
+    <div class="form-group"><label class="field-label">First Party <span class="req">*</span></label><input id="case-p1" placeholder="e.g. Mabo or Smith"><div class="help">Surname only for individuals. Full name for companies (&, Pty, Ltd)</div></div>
+    <div class="form-group"><label class="field-label">Second Party <span class="req">*</span></label><input id="case-p2" placeholder="e.g. Queensland"></div>
+
+    <div id="f-year" class="form-group"><label class="field-label">Year <span class="req">*</span></label><input id="case-year" placeholder="e.g. 1992"></div>
+    <div id="f-vol" class="form-group"><label class="field-label">Volume (volume-organised only)</label><input id="case-vol" placeholder="e.g. 175"><div class="help">Leave blank → [year] brackets used</div></div>
+    <div id="f-ser" class="form-group"><label class="field-label">Report Series <span class="req">*</span></label><input id="case-ser" placeholder="e.g. CLR, FCR, NSWLR"></div>
+    <div id="f-sp" class="form-group"><label class="field-label">Starting Page <span class="req">*</span></label><input id="case-sp" placeholder="e.g. 1"></div>
+
+    <div id="f-cid" class="form-group" style="display:none"><label class="field-label">Court Identifier <span class="req">*</span></label><input id="case-cid" placeholder="e.g. HCA, FCA, NSWSC"></div>
+    <div id="f-jnum" class="form-group" style="display:none"><label class="field-label">Judgment Number <span class="req">*</span></label><input id="case-jnum" placeholder="e.g. 36"></div>
+    <div id="f-cfull" class="form-group" style="display:none"><label class="field-label">Court (full name) <span class="req">*</span></label><input id="case-cfull" placeholder="e.g. Supreme Court of NSW"></div>
+    <div id="f-jg" class="form-group" style="display:none"><label class="field-label">Judge(s) <span class="req">*</span></label><input id="case-jg" placeholder="e.g. Gleeson CJ"></div>
+    <div id="f-dt" class="form-group" style="display:none"><label class="field-label">Full Date <span class="req">*</span></label><input id="case-dt" placeholder="e.g. 12 March 2001"></div>
+
+    <div class="divider">Optional</div>
+    <div class="form-group"><label class="field-label">Pinpoint</label><input id="case-pin" placeholder="e.g. 215 or [34]"></div>
+    <div class="form-group"><label class="field-label">Judge for pinpoint</label><input id="case-pjg" placeholder="e.g. Kirby J"></div>
+    <div class="form-group"><label class="field-label">Short / Popular Title</label><input id="case-st" placeholder="e.g. Tasmanian Dam Case"></div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="generateCase()">Preview ↓</button>
+    </div>
+
+    <div class="error-box" id="case-err"></div>
+
+    <div class="preview-box" id="case-prev-fn">
+      <div class="preview-label">Footnote</div>
+      <div class="preview-text" id="case-fn-text"></div>
+    </div>
+    <div class="info-box" id="case-subseq">
+      <div class="info-label">Subsequent References</div>
+      <div id="case-subseq-text"></div>
+    </div>
+    <div class="preview-box" id="case-prev-bib">
+      <div class="preview-label">Table of Cases Entry</div>
+      <div class="preview-text" id="case-bib-text"></div>
+    </div>
+
+    <div class="btn-row" id="case-insert-row" style="display:none">
+      <button class="btn btn-insert" onclick="insertCaseFootnote()">Insert Footnote in Word</button>
+      <button class="btn btn-outline" onclick="addToLibrary('case')">+ Library</button>
+    </div>
+  </div>
+
+  <!-- LEGISLATION -->
+  <div id="tab-leg" style="display:none">
+    <div class="form-group"><label class="field-label">Act Title <span class="req">*</span></label><input id="leg-title" placeholder="e.g. Competition and Consumer Act"><div class="help">Do not include the year</div></div>
+    <div class="form-group"><label class="field-label">Year <span class="req">*</span></label><input id="leg-year" placeholder="e.g. 2010"></div>
+    <div class="form-group">
+      <label class="field-label">Jurisdiction <span class="req">*</span></label>
+      <select id="leg-jur">
+        <option value="Cth">Cth</option><option value="ACT">ACT</option><option value="NSW">NSW</option>
+        <option value="NT">NT</option><option value="Qld">Qld</option><option value="SA">SA</option>
+        <option value="Tas">Tas</option><option value="Vic">Vic</option><option value="WA">WA</option>
+      </select>
+    </div>
+    <div class="form-group"><label class="field-label">Pinpoint</label><input id="leg-pin" placeholder="e.g. s 52(1) or pt V"></div>
+    <div class="form-group"><label class="field-label">Short Title</label><input id="leg-st" placeholder="e.g. ACL"></div>
+
+    <div class="btn-row"><button class="btn btn-primary" onclick="generateLeg()">Preview ↓</button></div>
+    <div class="error-box" id="leg-err"></div>
+    <div class="preview-box" id="leg-prev-fn"><div class="preview-label">Footnote</div><div class="preview-text" id="leg-fn-text"></div></div>
+    <div class="info-box" id="leg-subseq"><div class="info-label">Subsequent References</div><div id="leg-subseq-text"></div></div>
+    <div class="preview-box" id="leg-prev-bib"><div class="preview-label">Table of Legislation Entry</div><div class="preview-text" id="leg-bib-text"></div></div>
+    <div class="btn-row" id="leg-insert-row" style="display:none">
+      <button class="btn btn-insert" onclick="insertLegFootnote()">Insert Footnote in Word</button>
+      <button class="btn btn-outline" onclick="addToLibrary('leg')">+ Library</button>
+    </div>
+  </div>
+
+  <!-- JOURNAL -->
+  <div id="tab-jnl" style="display:none">
+    <div class="form-group"><label class="field-label">Author(s) <span class="req">*</span></label><input id="jnl-authors" placeholder='e.g. Jane Smith or Jane Smith and John Doe'></div>
+    <div class="form-group"><label class="field-label">Article Title <span class="req">*</span></label><input id="jnl-title" placeholder="e.g. Judicial Activism..."></div>
+    <div class="form-group"><label class="field-label">Journal Name <span class="req">*</span></label><input id="jnl-journal" placeholder="e.g. Melbourne University Law Review"><div class="help">Full title, no abbreviation, omit 'The'</div></div>
+    <div class="form-group"><label class="field-label">Year <span class="req">*</span></label><input id="jnl-year" placeholder="e.g. 2023"></div>
+    <div class="form-group"><label class="field-label">Organised by</label><select id="jnl-yt"><option value="volume">Volume (parentheses)</option><option value="year">Year (square brackets)</option></select></div>
+    <div class="form-group"><label class="field-label">Volume</label><input id="jnl-vol" placeholder="e.g. 47"></div>
+    <div class="form-group"><label class="field-label">Issue</label><input id="jnl-issue" placeholder="e.g. 2 → 47(2)"></div>
+    <div class="form-group"><label class="field-label">Starting Page <span class="req">*</span></label><input id="jnl-sp" placeholder="e.g. 738"></div>
+    <div class="form-group"><label class="field-label">Pinpoint</label><input id="jnl-pin" placeholder="e.g. 745"></div>
+
+    <div class="btn-row"><button class="btn btn-primary" onclick="generateJnl()">Preview ↓</button></div>
+    <div class="error-box" id="jnl-err"></div>
+    <div class="preview-box" id="jnl-prev-fn"><div class="preview-label">Footnote</div><div class="preview-text" id="jnl-fn-text"></div></div>
+    <div class="info-box" id="jnl-subseq"><div class="info-label">Subsequent References</div><div id="jnl-subseq-text"></div></div>
+    <div class="preview-box" id="jnl-prev-bib"><div class="preview-label">Bibliography Entry</div><div class="preview-text" id="jnl-bib-text"></div></div>
+    <div class="btn-row" id="jnl-insert-row" style="display:none">
+      <button class="btn btn-insert" onclick="insertJnlFootnote()">Insert Footnote in Word</button>
+      <button class="btn btn-outline" onclick="addToLibrary('jnl')">+ Library</button>
+    </div>
+  </div>
+
+  <!-- BOOKS -->
+  <div id="tab-book" style="display:none">
+    <div class="form-group"><label class="field-label">Author(s)</label><input id="book-authors" placeholder="e.g. Andrew Burrows"><div class="help">Leave blank for editor-only</div></div>
+    <div class="form-group"><label class="field-label">Title <span class="req">*</span></label><input id="book-title" placeholder="e.g. The Law of Restitution"></div>
+    <div class="form-group"><label class="field-label">Publisher <span class="req">*</span></label><input id="book-pub" placeholder="e.g. Oxford University Press"></div>
+    <div class="form-group"><label class="field-label">Year <span class="req">*</span></label><input id="book-year" placeholder="e.g. 2023"></div>
+    <div class="form-group"><label class="field-label">Edition</label><input id="book-ed" placeholder="e.g. 3 → 3rd ed"></div>
+    <div class="form-group"><label class="field-label">Editor(s)</label><input id="book-editors" placeholder="e.g. Mark Smith"></div>
+    <div class="form-group"><label class="field-label">Pinpoint</label><input id="book-pin" placeholder="e.g. 247 or ch 5"></div>
+    <div class="form-group"><label class="field-label">Short Title</label><input id="book-st" placeholder="e.g. Restitution"></div>
+
+    <div class="btn-row"><button class="btn btn-primary" onclick="generateBook()">Preview ↓</button></div>
+    <div class="error-box" id="book-err"></div>
+    <div class="preview-box" id="book-prev-fn"><div class="preview-label">Footnote</div><div class="preview-text" id="book-fn-text"></div></div>
+    <div class="info-box" id="book-subseq"><div class="info-label">Subsequent References</div><div id="book-subseq-text"></div></div>
+    <div class="preview-box" id="book-prev-bib"><div class="preview-label">Bibliography Entry</div><div class="preview-text" id="book-bib-text"></div></div>
+    <div class="btn-row" id="book-insert-row" style="display:none">
+      <button class="btn btn-insert" onclick="insertBookFootnote()">Insert Footnote in Word</button>
+      <button class="btn btn-outline" onclick="addToLibrary('book')">+ Library</button>
+    </div>
+  </div>
+
+  <!-- CHAPTER IN EDITED BOOK -->
+  <div id="tab-ch" style="display:none">
+    <div class="form-group"><label class="field-label">Chapter Author(s) <span class="req">*</span></label><input id="ch-authors" placeholder="e.g. Jeremy Waldron"></div>
+    <div class="form-group"><label class="field-label">Chapter Title <span class="req">*</span></label><input id="ch-title" placeholder="e.g. Do Judges Reason Morally?"></div>
+    <div class="form-group"><label class="field-label">Book Title <span class="req">*</span></label><input id="ch-btitle" placeholder="e.g. Expounding the Constitution"></div>
+    <div class="form-group"><label class="field-label">Book Editor(s) <span class="req">*</span></label><input id="ch-editors" placeholder="e.g. Grant Huscroft"></div>
+    <div class="form-group"><label class="field-label">Publisher <span class="req">*</span></label><input id="ch-pub" placeholder="e.g. Cambridge University Press"></div>
+    <div class="form-group"><label class="field-label">Year <span class="req">*</span></label><input id="ch-year" placeholder="e.g. 2008"></div>
+    <div class="form-group"><label class="field-label">Edition</label><input id="ch-ed" placeholder="e.g. 2"></div>
+    <div class="form-group"><label class="field-label">Chapter Starting Page <span class="req">*</span></label><input id="ch-sp" placeholder="e.g. 38"></div>
+    <div class="form-group"><label class="field-label">Pinpoint</label><input id="ch-pin" placeholder="e.g. 45"></div>
+
+    <div class="btn-row"><button class="btn btn-primary" onclick="generateCh()">Preview ↓</button></div>
+    <div class="error-box" id="ch-err"></div>
+    <div class="preview-box" id="ch-prev-fn"><div class="preview-label">Footnote</div><div class="preview-text" id="ch-fn-text"></div></div>
+    <div class="info-box" id="ch-subseq"><div class="info-label">Subsequent References</div><div id="ch-subseq-text"></div></div>
+    <div class="preview-box" id="ch-prev-bib"><div class="preview-label">Bibliography Entry</div><div class="preview-text" id="ch-bib-text"></div></div>
+    <div class="btn-row" id="ch-insert-row" style="display:none">
+      <button class="btn btn-insert" onclick="insertChFootnote()">Insert Footnote in Word</button>
+      <button class="btn btn-outline" onclick="addToLibrary('ch')">+ Library</button>
+    </div>
+  </div>
+
+  <!-- LIBRARY TAB -->
+  <div id="tab-lib" style="display:none">
+    <div class="lib-section">
+      <div class="lib-title">
+        Saved Citations
+        <button onclick="clearLibrary()">Clear All</button>
+      </div>
+      <div id="lib-items"><div class="lib-empty">No citations saved yet. Generate a citation and click "+ Library".</div></div>
+      <div class="export-row">
+        <button class="exp-word" onclick="insertFullBibliography()">Insert All into Word</button>
+        <button onclick="exportTxt()">Export .txt</button>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /form-area -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── OFFICE INIT ──
+let officeReady = false;
+Office.onReady(function(info) {
+  if (info.host === Office.HostType.Word) {
+    officeReady = true;
+    // Enable insert buttons now that Office is ready
+    document.querySelectorAll('.btn-insert').forEach(b => b.disabled = false);
+  }
+});
+
+// ── STATE ──
+let library = [];
+let current = { case:{}, leg:{}, jnl:{}, book:{}, ch:{} };
+
+// ── HELPERS ──
+function v(id) { const el=document.getElementById(id); return el?el.value.trim():''; }
+function set(id, val) { const el=document.getElementById(id); if(el) el.value=val||''; }
+function ordinal(n) { const s=['th','st','nd','rd'],x=n%100; return n+(s[(x-20)%10]||s[x]||s[0]); }
+function ital(t) { return `<em>${t}</em>`; }
+function stripHtml(s) { return s.replace(/<em>(.*?)<\/em>/g,'$1').replace(/<[^>]+>/g,''); }
+function surnameFirst(a) {
+  if(!a) return '';
+  const pts=a.split(' and ');
+  const fp=pts[0].trim().split(/\s+/);
+  const sn=fp[fp.length-1], fn=fp.slice(0,-1).join(' ');
+  return (fn?`${sn}, ${fn}`:sn)+(pts.length>1?' and '+pts.slice(1).join(' and '):'');
+}
+
+function showToast(msg, isErr=false) {
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.style.background=isErr?'#8b1a1a':'#1a1a1a';
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+function showPreview(prefix, fn, bib, subseq='') {
+  const fnEl=document.getElementById(`${prefix}-fn-text`);
+  const bibEl=document.getElementById(`${prefix}-bib-text`);
+  const fnBox=document.getElementById(`${prefix}-prev-fn`);
+  const bibBox=document.getElementById(`${prefix}-prev-bib`);
+  const subBox=document.getElementById(`${prefix}-subseq`);
+  const subTxt=document.getElementById(`${prefix}-subseq-text`);
+  const insRow=document.getElementById(`${prefix}-insert-row`);
+  const errBox=document.getElementById(`${prefix}-err`);
+  errBox.classList.remove('visible');
+  fnEl.innerHTML=fn; bibEl.innerHTML=bib;
+  fnBox.classList.add('visible'); bibBox.classList.add('visible');
+  if(subseq){ subTxt.innerHTML=subseq; subBox.classList.add('visible'); } else subBox.classList.remove('visible');
+  insRow.style.display='flex';
+}
+
+function showError(prefix, msg) {
+  const errBox=document.getElementById(`${prefix}-err`);
+  errBox.textContent=msg; errBox.classList.add('visible');
+  [`${prefix}-prev-fn`,`${prefix}-prev-bib`].forEach(id=>document.getElementById(id).classList.remove('visible'));
+  document.getElementById(`${prefix}-insert-row`).style.display='none';
+}
+
+// ── TABS ──
+function switchTab(tab, el) {
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  ['case','leg','jnl','book','ch','lib'].forEach(t=>{
+    document.getElementById('tab-'+t).style.display=t===tab?'block':'none';
+  });
+}
+
+// ── CASE FIELDS ──
+function toggleCaseFields() {
+  const type=v('case-type');
+  ['f-year','f-vol','f-ser','f-sp','f-cid','f-jnum','f-cfull','f-jg','f-dt']
+    .forEach(f=>document.getElementById(f).style.display='none');
+  if(type==='reported') ['f-year','f-vol','f-ser','f-sp'].forEach(f=>document.getElementById(f).style.display='block');
+  else if(type==='unreported-mnc') ['f-year','f-cid','f-jnum'].forEach(f=>document.getElementById(f).style.display='block');
+  else ['f-cfull','f-jg','f-dt'].forEach(f=>document.getElementById(f).style.display='block');
+}
+toggleCaseFields();
+
+// ── GENERATORS ──
+function generateCase() {
+  const type=v('case-type'),p1=v('case-p1'),p2=v('case-p2');
+  if(!p1||!p2) return showError('case','Please enter both parties\' names.');
+  const caseName=ital(p1+' v '+p2),pin=v('case-pin'),pjg=v('case-pjg'),st=v('case-st');
+  let cite='';
+  if(type==='reported'){
+    const yr=v('case-year'),vol=v('case-vol'),ser=v('case-ser'),sp=v('case-sp');
+    if(!yr||!ser||!sp) return showError('case','Please fill in Year, Report Series, and Starting Page.');
+    cite=`${caseName} ${vol?'('+yr+')':'['+yr+']'}${vol?' '+vol:''} ${ser} ${sp}`;
+  } else if(type==='unreported-mnc'){
+    const yr=v('case-year'),cid=v('case-cid'),jn=v('case-jnum');
+    if(!yr||!cid||!jn) return showError('case','Please fill in Year, Court Identifier, and Judgment Number.');
+    cite=`${caseName} [${yr}] ${cid} ${jn}`;
+  } else {
+    const ct=v('case-cfull'),jg=v('case-jg'),dt=v('case-dt');
+    if(!ct||!jg||!dt) return showError('case','Please fill in Court, Judge, and Full Date.');
+    cite=`${caseName} (${ct}, ${jg}, ${dt})`;
+  }
+  const fn=cite+(pin?`, ${pin}`:'')+(pjg?` (${pjg})`:'')+(st?` ('${ital(st)}')`:'')+'.';
+  const bib=cite+(st?` ('${ital(st)}')`:'')+'.';
+  const refName=st?ital(st):ital(p1);
+  const ibidEx=pin?`Ibid ${pin}${pjg?' ('+pjg+')':''}.`:'Ibid.';
+  const subseq=`<strong>Ibid (if immediately after):</strong> ${ibidEx}<br><strong>Subsequent ref:</strong> ${refName} (n [FN no.])${pin?' '+pin:''}.`;
+  current.case={fn,bib,sourceKey:`case:${p1}v${p2}`,shortTitle:st||p1};
+  showPreview('case',fn,bib,subseq);
+}
+
+function generateLeg() {
+  const title=v('leg-title'),yr=v('leg-year'),jur=v('leg-jur');
+  if(!title||!yr) return showError('leg','Please enter the Act title and year.');
+  const pin=v('leg-pin'),st=v('leg-st');
+  const base=`${ital(title+' '+yr)} (${jur})`;
+  const fn=base+(pin?' '+pin:'')+(st?` ('${ital(st)}')`:'')+'.';
+  const bib=base+'.';
+  const refName=st?ital(st):base;
+  const subseq=`<strong>Subsequent ref:</strong> ${refName}${pin?' '+pin:''}.<br><em>Title must always appear in footnote (except ibid).</em>`;
+  current.leg={fn,bib,sourceKey:`leg:${title}${yr}`,shortTitle:st};
+  showPreview('leg',fn,bib,subseq);
+}
+
+function generateJnl() {
+  const authors=v('jnl-authors'),title=v('jnl-title'),journal=v('jnl-journal'),yr=v('jnl-year');
+  const yt=v('jnl-yt'),vol=v('jnl-vol'),issue=v('jnl-issue'),sp=v('jnl-sp'),pin=v('jnl-pin');
+  if(!authors||!title||!journal||!yr||!sp) return showError('jnl','Please fill in Author, Title, Journal, Year, and Starting Page.');
+  const yearStr=yt==='year'?`[${yr}]`:`(${yr})`;
+  const vi=vol?` ${vol}`+(issue?`(${issue})`:''):(issue?` (${issue})`:'');
+  const cite=`${authors}, '${title}' ${yearStr}${vi} ${ital(journal)} ${sp}`;
+  const fn=cite+(pin?`, ${pin}`:'')+'.';
+  const bib=`${surnameFirst(authors)}, '${title}' ${yearStr}${vi} ${ital(journal)} ${sp}.`;
+  const shortRef=authors.split(' and ')[0].trim().split(/\s+/).pop();
+  const subseq=`<strong>Subsequent ref:</strong> ${shortRef} (n [FN no.])${pin?' '+pin:''}.`;
+  current.jnl={fn,bib,sourceKey:`jnl:${authors}:${title}`,shortTitle:shortRef};
+  showPreview('jnl',fn,bib,subseq);
+}
+
+function generateBook() {
+  const authors=v('book-authors'),title=v('book-title'),pub=v('book-pub'),yr=v('book-year');
+  const ed=v('book-ed'),editors=v('book-editors'),pin=v('book-pin'),st=v('book-st');
+  if(!title||!pub||!yr) return showError('book','Please fill in Title, Publisher, and Year.');
+  if(!authors&&!editors) return showError('book','Please provide an author or editor.');
+  const edStr=n=>n?`, ${ordinal(parseInt(n))} ed`:'';
+  const pubD=`(${pub}${edStr(ed)}, ${yr})`;
+  let cite='';
+  if(authors&&editors) cite=`${authors}, ${ital(title)}, ed ${editors} ${pubD}`;
+  else if(editors&&!authors) cite=`${editors} (ed${editors.includes(' and ')?'s':''}), ${ital(title)} ${pubD}`;
+  else cite=`${authors}, ${ital(title)} ${pubD}`;
+  const fn=cite+(pin?' '+pin:'')+(st?` ('${ital(st)}')`:'')+'.';
+  let bib='';
+  if(authors&&editors) bib=`${surnameFirst(authors)}, ${ital(title)}, ed ${editors} ${pubD}.`;
+  else if(editors&&!authors){ const el2=editors.includes(' and ')?'(eds)':'(ed)'; bib=`${surnameFirst(editors)} ${el2}, ${ital(title)} ${pubD}.`; }
+  else bib=`${surnameFirst(authors)}, ${ital(title)} ${pubD}.`;
+  const mp=authors||editors;
+  const shortRef=st||(mp.split(' and ')[0].trim().split(/\s+/).pop());
+  const subseq=`<strong>Subsequent ref:</strong> ${st?ital(st):shortRef} (n [FN no.])${pin?' '+pin:''}.`;
+  current.book={fn,bib,sourceKey:`book:${authors||editors}:${title}`,shortTitle:shortRef};
+  showPreview('book',fn,bib,subseq);
+}
+
+function generateCh() {
+  const authors=v('ch-authors'),chapTitle=v('ch-title'),bookTitle=v('ch-btitle');
+  const editors=v('ch-editors'),pub=v('ch-pub'),yr=v('ch-year');
+  const ed=v('ch-ed'),sp=v('ch-sp'),pin=v('ch-pin');
+  if(!authors||!chapTitle||!bookTitle||!editors||!pub||!yr||!sp) return showError('ch','Please fill in all required fields.');
+  const edStr=n=>n?`, ${ordinal(parseInt(n))} ed`:'';
+  const edLabel=editors.includes(' and ')?'eds':'ed';
+  const pubD=`(${pub}${edStr(ed)}, ${yr})`;
+  const cite=`${authors}, '${chapTitle}' in ${editors} (${edLabel}), ${ital(bookTitle)} ${pubD} ${sp}`;
+  const fn=cite+(pin?`, ${pin}`:'')+'.';
+  const bib=`${surnameFirst(authors)}, '${chapTitle}' in ${editors} (${edLabel}), ${ital(bookTitle)} ${pubD} ${sp}.`;
+  const shortRef=authors.split(' and ')[0].trim().split(/\s+/).pop();
+  const subseq=`<strong>Subsequent ref:</strong> ${shortRef} (n [FN no.])${pin?' '+pin:''}.`;
+  current.ch={fn,bib,sourceKey:`ch:${authors}:${chapTitle}`,shortTitle:shortRef};
+  showPreview('ch',fn,bib,subseq);
+}
+
+// ── WORD INTEGRATION ──
+// Builds an array of OOXML runs for italic+plain text mixing
+function buildOoxml(htmlStr) {
+  // Parse <em> tags and build proper OOXML with italic runs
+  const parts = htmlStr.split(/(<em>.*?<\/em>)/g);
+  let runs = '';
+  parts.forEach(part => {
+    const isItal = part.startsWith('<em>');
+    const text = isItal ? part.replace(/<\/?em>/g,'') : part;
+    if (!text) return;
+    const italic = isItal ? '<w:i/><w:iCs/>' : '';
+    // Escape XML special chars
+    const safe = text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+    runs += `<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="20"/>${italic}</w:rPr><w:t xml:space="preserve">${safe}</w:t></w:r>`;
+  });
+  return runs;
+}
+
+async function insertFootnoteInWord(htmlFnText) {
+  if (!officeReady) {
+    showToast('Word API not ready. Are you running inside Word?', true);
+    return;
+  }
+  try {
+    await Word.run(async context => {
+      // Get the current selection
+      const selection = context.document.getSelection();
+
+      // Insert a footnote at the cursor position
+      // Office JS API inserts footnote marker at cursor
+      const footnoteBody = selection.insertFootnote('');
+      context.load(footnoteBody);
+      await context.sync();
+
+      // Now write the formatted text into the footnote body
+      // We use OOXML for proper italic support
+      const runs = buildOoxml(htmlFnText);
+      const ooxml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<pkg:package xmlns:pkg="http://schemas.microsoft.com/office/2006/xmlPackage">
+  <pkg:part pkg:name="/_rels/.rels" pkg:contentType="application/vnd.openxmlformats-package.relationships+xml">
+    <pkg:xmlData><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+      <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+    </Relationships></pkg:xmlData>
+  </pkg:part>
+  <pkg:part pkg:name="/word/document.xml" pkg:contentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml">
+    <pkg:xmlData>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body><w:p><w:pPr><w:pStyle w:val="FootnoteText"/></w:pPr>${runs}</w:p></w:body>
+      </w:document>
+    </pkg:xmlData>
+  </pkg:part>
+</pkg:package>`;
+
+      footnoteBody.insertOoxml(ooxml, 'Replace');
+      await context.sync();
+      showToast('✓ Footnote inserted!');
+    });
+  } catch(e) {
+    // Fallback: insert as plain text footnote
+    try {
+      await Word.run(async context => {
+        const selection = context.document.getSelection();
+        const plainText = stripHtml(htmlFnText);
+        selection.insertFootnote(plainText);
+        await context.sync();
+        showToast('✓ Footnote inserted (plain text).');
+      });
+    } catch(e2) {
+      showToast('Error inserting footnote: ' + e2.message, true);
+    }
+  }
+}
+
+async function ensureBibSection(context, sectionTitle) {
+  // Search for an existing section heading in the document
+  const results = context.document.body.search(sectionTitle, {matchCase:false});
+  context.load(results, 'items');
+  await context.sync();
+  if (results.items.length > 0) {
+    // Section exists — return the paragraph after the heading to append to
+    return null; // signal to append after existing heading
+  }
+  // Section doesn't exist — create it at end of document
+  const body = context.document.body;
+  body.insertParagraph('', 'End'); // spacer
+  const heading = body.insertParagraph(sectionTitle, 'End');
+  heading.styleBuiltIn = 'Heading2';
+  return heading;
+}
+
+async function insertBibEntryInWord(sectionTitle, htmlBibText) {
+  if (!officeReady) { showToast('Word API not ready.', true); return; }
+  try {
+    await Word.run(async context => {
+      const body = context.document.body;
+      // Search for section heading
+      const search = body.search(sectionTitle, {matchCase:true});
+      context.load(search, 'items');
+      await context.sync();
+
+      if (search.items.length === 0) {
+        // Create the section
+        body.insertParagraph('', 'End');
+        const heading = body.insertParagraph(sectionTitle, 'End');
+        heading.styleBuiltIn = 'Heading2';
+      }
+
+      // Append the bib entry at end of document (after heading)
+      const runs = buildOoxml(htmlBibText);
+      const ooxml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<pkg:package xmlns:pkg="http://schemas.microsoft.com/office/2006/xmlPackage">
+  <pkg:part pkg:name="/_rels/.rels" pkg:contentType="application/vnd.openxmlformats-package.relationships+xml">
+    <pkg:xmlData><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+      <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+    </Relationships></pkg:xmlData>
+  </pkg:part>
+  <pkg:part pkg:name="/word/document.xml" pkg:contentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml">
+    <pkg:xmlData>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body><w:p>${runs}</w:p></w:body>
+      </w:document>
+    </pkg:xmlData>
+  </pkg:part>
+</pkg:package>`;
+      body.insertOoxml(ooxml, 'End');
+      await context.sync();
+    });
+  } catch(e) {
+    // plain text fallback
+    try {
+      await Word.run(async context => {
+        const body = context.document.body;
+        body.insertParagraph(stripHtml(htmlBibText), 'End');
+        await context.sync();
+      });
+    } catch(e2) { /* silent */ }
+  }
+}
+
+// Insert buttons per source type
+async function insertCaseFootnote() {
+  const c = current.case;
+  if (!c.fn) return;
+  await insertFootnoteInWord(c.fn);
+  await insertBibEntryInWord('TABLE OF CASES', c.bib);
+  addToLibrary('case');
+}
+async function insertLegFootnote() {
+  const c = current.leg;
+  if (!c.fn) return;
+  await insertFootnoteInWord(c.fn);
+  await insertBibEntryInWord('TABLE OF LEGISLATION', c.bib);
+  addToLibrary('leg');
+}
+async function insertJnlFootnote() {
+  const c = current.jnl;
+  if (!c.fn) return;
+  await insertFootnoteInWord(c.fn);
+  await insertBibEntryInWord('BIBLIOGRAPHY', c.bib);
+  addToLibrary('jnl');
+}
+async function insertBookFootnote() {
+  const c = current.book;
+  if (!c.fn) return;
+  await insertFootnoteInWord(c.fn);
+  await insertBibEntryInWord('BIBLIOGRAPHY', c.bib);
+  addToLibrary('book');
+}
+async function insertChFootnote() {
+  const c = current.ch;
+  if (!c.fn) return;
+  await insertFootnoteInWord(c.fn);
+  await insertBibEntryInWord('BIBLIOGRAPHY', c.bib);
+  addToLibrary('ch');
+}
+
+// Insert full bibliography from library
+async function insertFullBibliography() {
+  if (!library.length) return showToast('No citations in library.', true);
+  if (!officeReady) return showToast('Word API not ready.', true);
+  const cases=library.filter(e=>e.sourceKey.startsWith('case'));
+  const legs=library.filter(e=>e.sourceKey.startsWith('leg'));
+  const sec=library.filter(e=>!e.sourceKey.startsWith('case')&&!e.sourceKey.startsWith('leg'));
+  try {
+    await Word.run(async context => {
+      const body=context.document.body;
+      const addSection=async(title,items)=>{
+        if(!items.length) return;
+        body.insertParagraph('',Word.InsertLocation.end);
+        const h=body.insertParagraph(title,Word.InsertLocation.end); h.styleBuiltIn=Word.Style.heading2;
+        const unique=[...new Set(items.map(e=>e.bib))].sort((a,b)=>stripHtml(a).localeCompare(stripHtml(b)));
+        unique.forEach(bib=>{ body.insertParagraph(stripHtml(bib),Word.InsertLocation.end); });
+      };
+      await addSection('TABLE OF CASES',cases);
+      await addSection('TABLE OF LEGISLATION',legs);
+      await addSection('BIBLIOGRAPHY',sec);
+      await context.sync();
+      showToast('✓ Bibliography inserted into Word!');
+    });
+  } catch(e) { showToast('Error: '+e.message, true); }
+}
+
+// ── LIBRARY ──
+function addToLibrary(type) {
+  const c = current[type];
+  if (!c||!c.fn) return;
+  const num = library.length + 1;
+  // Check for duplicate
+  if (library.some(e=>e.sourceKey===c.sourceKey&&e.fn===c.fn)) return showToast('Already in library.');
+  library.push({num,...c});
+  renderLibrary();
+  showToast('Saved to library.');
+}
+function renderLibrary() {
+  const el=document.getElementById('lib-items');
+  if(!library.length){ el.innerHTML='<div class="lib-empty">No citations saved yet.</div>'; return; }
+  el.innerHTML=library.map((e,i)=>{
+    const ibid=i>0&&library[i-1].sourceKey===e.sourceKey;
+    return `<div class="lib-item">
+      <div class="lib-num">FN ${e.num}${ibid?'<span class="ibid-pill">IBID?</span>':''}</div>
+      <div class="lib-text">${e.fn}</div>
+      <div class="lib-actions">
+        <button onclick="cpText('${i}','fn')">Copy FN</button>
+        <button onclick="cpText('${i}','bib')">Copy Bib</button>
+        ${e.shortTitle?`<button onclick="cpSubseq(${i})">Subseq</button>`:''}
+        <button class="del" onclick="delLib(${i})">✕</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+function cpText(i,type) {
+  const e=library[parseInt(i)];
+  navigator.clipboard.writeText(stripHtml(type==='fn'?e.fn:e.bib)).then(()=>showToast('Copied!'));
+}
+function cpSubseq(i) {
+  const e=library[i];
+  navigator.clipboard.writeText(`${e.shortTitle} (n ${e.num}).`).then(()=>showToast('Copied subsequent ref!'));
+}
+function delLib(i) { library.splice(i,1); library.forEach((e,idx)=>e.num=idx+1); renderLibrary(); }
+function clearLibrary() { if(confirm('Clear all saved citations?')){ library=[]; renderLibrary(); } }
+function exportTxt() {
+  if(!library.length) return showToast('No citations.', true);
+  const cases=library.filter(e=>e.sourceKey.startsWith('case'));
+  const legs=library.filter(e=>e.sourceKey.startsWith('leg'));
+  const sec=library.filter(e=>!e.sourceKey.startsWith('case')&&!e.sourceKey.startsWith('leg'));
+  let out='FOOTNOTES\n\n'+library.map(e=>`${e.num}  ${stripHtml(e.fn)}`).join('\n\n')+'\n\n';
+  if(cases.length) out+='TABLE OF CASES\n\n'+[...new Set(cases.map(e=>stripHtml(e.bib)))].sort().join('\n')+'\n\n';
+  if(legs.length) out+='TABLE OF LEGISLATION\n\n'+[...new Set(legs.map(e=>stripHtml(e.bib)))].sort().join('\n')+'\n\n';
+  if(sec.length) out+='BIBLIOGRAPHY\n\n'+[...new Set(sec.map(e=>stripHtml(e.bib)))].sort().join('\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([out],{type:'text/plain'})); a.download='AGLC4_Citations.txt'; a.click();
+}
+
+// ── AI AUTOFILL ──
+async function aiAutofill() {
+  const prompt=v('ai-prompt');
+  if(!prompt) return;
+  const btn=document.getElementById('ai-btn'),status=document.getElementById('ai-status');
+  btn.disabled=true; status.style.color='#888'; status.textContent='Asking Claude...';
+  const sys=`You are an AGLC4 citation assistant. Identify the source type and extract fields from the user's description. Respond ONLY with valid JSON, no markdown, no explanation.
+For case: {"type":"case","subtype":"reported|unreported-mnc|unreported-no-mnc","party1":"","party2":"","year":"","volume":"","series":"","startpage":"","courtId":"","judgmentNum":"","courtFull":"","judge":"","dateFull":"","pinpoint":"","shortTitle":""}
+For legislation: {"type":"legislation","title":"","year":"","jurisdiction":"Cth|NSW|Vic|Qld|SA|WA|Tas|NT|ACT","pinpoint":"","shortTitle":""}
+For journal: {"type":"journal","authors":"","title":"","journal":"","year":"","yearType":"volume|year","volume":"","issue":"","startpage":"","pinpoint":""}
+For book: {"type":"book","authors":"","title":"","publisher":"","year":"","edition":"","editors":"","pinpoint":"","shortTitle":""}
+For chapter: {"type":"chapter","authors":"","title":"","booktitle":"","editors":"","publisher":"","year":"","edition":"","startpage":"","pinpoint":""}
+Rules: surnames only for individuals; & not 'and' for companies; CLR/FCR/NSWLR = reported; [yr] HCA/FCA = unreported-mnc; never guess pages; use empty string for unknown.`;
+  try {
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:600,system:sys,messages:[{role:'user',content:prompt}]})});
+    const data=await resp.json();
+    const raw=data.content.map(c=>c.text||'').join('');
+    const parsed=JSON.parse(raw.replace(/```json|```/g,'').trim());
+    fillForm(parsed);
+    status.style.color='#5a9a5a'; status.textContent=`✓ Detected: ${parsed.type}. Check fields then Preview.`;
+  } catch(e) {
+    status.style.color='#c05a5a'; status.textContent='Could not parse. Try: "Mabo v Qld 1992 175 CLR 1"';
+  } finally { btn.disabled=false; }
+}
+
+function fillForm(p) {
+  const tabMap={case:'case',legislation:'leg',journal:'jnl',book:'book',chapter:'ch'};
+  const tabName=tabMap[p.type]||'case';
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    const names=['case','leg','jnl','book','ch','lib'];
+    if(names[i]===tabName){t.classList.add('active');switchTab(tabName,t);}
+    else t.classList.remove('active');
+  });
+  if(p.type==='case'){ set('case-type',p.subtype||'reported');toggleCaseFields();set('case-p1',p.party1);set('case-p2',p.party2);set('case-year',p.year);set('case-vol',p.volume);set('case-ser',p.series);set('case-sp',p.startpage);set('case-cid',p.courtId);set('case-jnum',p.judgmentNum);set('case-cfull',p.courtFull);set('case-jg',p.judge);set('case-dt',p.dateFull);set('case-pin',p.pinpoint);set('case-st',p.shortTitle); }
+  else if(p.type==='legislation'){ set('leg-title',p.title);set('leg-year',p.year);set('leg-jur',p.jurisdiction||'Cth');set('leg-pin',p.pinpoint);set('leg-st',p.shortTitle); }
+  else if(p.type==='journal'){ set('jnl-authors',p.authors);set('jnl-title',p.title);set('jnl-journal',p.journal);set('jnl-year',p.year);set('jnl-yt',p.yearType||'volume');set('jnl-vol',p.volume);set('jnl-issue',p.issue);set('jnl-sp',p.startpage);set('jnl-pin',p.pinpoint); }
+  else if(p.type==='book'){ set('book-authors',p.authors);set('book-title',p.title);set('book-pub',p.publisher);set('book-year',p.year);set('book-ed',p.edition);set('book-editors',p.editors);set('book-pin',p.pinpoint);set('book-st',p.shortTitle); }
+  else if(p.type==='chapter'){ set('ch-authors',p.authors);set('ch-title',p.title);set('ch-btitle',p.booktitle);set('ch-editors',p.editors);set('ch-pub',p.publisher);set('ch-year',p.year);set('ch-ed',p.edition);set('ch-sp',p.startpage);set('ch-pin',p.pinpoint); }
+}
+</script>
+</body>
+</html>
